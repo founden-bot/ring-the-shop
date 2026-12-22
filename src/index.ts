@@ -16,6 +16,7 @@ export interface Env extends BrainEnv {
   PUBLIC_URL: string;
   SALT: string;
   MINUTES_A_DAY: string;
+  MINUTES_IN_30_DAYS: string;
   CALLS_A_DAY_PER_CALLER: string;
   MINUTES_A_CALL: string;
   /** For the project's own test calls: the number they come from, and the model endpoint that answers them. */

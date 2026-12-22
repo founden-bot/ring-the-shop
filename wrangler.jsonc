@@ -20,6 +20,7 @@
     "BRAIN_MODEL": "anthropic/claude-sonnet-5.6",
     // How much of the line one day may use, over all callers together.
     "MINUTES_A_DAY": "60",
+    "MINUTES_IN_30_DAYS": "500",
     "CALLS_A_DAY_PER_CALLER": "6",
     "MINUTES_A_CALL": "6"
   }

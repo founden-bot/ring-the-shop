@@ -1,5 +1,5 @@
 /**
- * The front desk: which shop a caller is put through to, and how much of the line is used up today.
+ * The front desk: which shop a caller is put through to, and how much of the line is used up today and in the last 30 days.
  *
  * A caller's number is kept only as a salted hash, so the same phone finds its own shop again.
  */
@@ -8,6 +8,7 @@ import type { Env } from "./index.ts";
 
 const day = (at: number): string => new Date(at).toISOString().slice(0, 10);
 const FORTNIGHT = 14 * 86_400_000;
+const MONTH = 30 * 86_400_000;
 
 export class FrontDesk extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -24,6 +25,7 @@ export class FrontDesk extends DurableObject<Env> {
     const now = Date.now();
     this.ctx.storage.sql.exec("DELETE FROM shops WHERE opened < ?", now - FORTNIGHT);
     this.ctx.storage.sql.exec("DELETE FROM callers WHERE seen < ?", now - FORTNIGHT);
+    this.ctx.storage.sql.exec("DELETE FROM calls WHERE day <= ?", day(now - MONTH));
     for (;;) {
       const code = String(1000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 9000));
       if (this.has(code)) continue;
@@ -51,6 +53,8 @@ export class FrontDesk extends DurableObject<Env> {
     const total = this.ctx.storage.sql.exec<{ s: number }>("SELECT COALESCE(SUM(seconds), 0) AS s FROM calls WHERE day = ?", d).one().s;
     if (total >= Number(this.env.MINUTES_A_DAY) * 60) return "The line has had all the calls it can take today. It opens again tomorrow. Thank you for ringing.";
     const mine = this.ctx.storage.sql.exec<{ calls: number }>("SELECT calls FROM calls WHERE day = ? AND caller = ?", d, caller).toArray()[0]?.calls ?? 0;
+    const month = this.ctx.storage.sql.exec<{ s: number }>("SELECT COALESCE(SUM(seconds), 0) AS s FROM calls WHERE day > ?", day(Date.now() - MONTH)).one().s;
+    if (month >= Number(this.env.MINUTES_IN_30_DAYS) * 60) return "The practice line has had all the calls it can take this month. Thank you for ringing.";
     if (mine >= Number(this.env.CALLS_A_DAY_PER_CALLER)) return "You have rung the shop as often as one phone can today. It opens again for you tomorrow.";
     this.ctx.storage.sql.exec("INSERT INTO calls (day, caller, calls, seconds) VALUES (?, ?, 1, 0) ON CONFLICT (day, caller) DO UPDATE SET calls = calls + 1", d, caller);
     return null;
