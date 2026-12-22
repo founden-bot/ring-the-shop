@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ring-the-shop",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/voice/*", "/relay/*", "/live/*", "/api/*"] },
+  "durable_objects": {
+    "bindings": [
+      { "name": "SHOPS", "class_name": "ShopLine" },
+      { "name": "DESK", "class_name": "FrontDesk" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ShopLine", "FrontDesk"] }],
+  "observability": { "enabled": true },
+  "vars": {
+    // The number people ring, as shown on the page.
+    "PHONE_NUMBER": "+12603007467",
+    "PUBLIC_URL": "https://ring-the-shop.founden-sites.workers.dev",
+    // Which model the gateway behind BRAIN_URL asks.
+    "BRAIN_MODEL": "anthropic/claude-sonnet-5.6",
+    // How much of the line one day may use, over all callers together.
+    "MINUTES_A_DAY": "60",
+    "CALLS_A_DAY_PER_CALLER": "6",
+    "MINUTES_A_CALL": "6"
+  }
+}

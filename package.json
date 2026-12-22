@@ -1,0 +1,23 @@
+{
+  "name": "ring-the-shop",
+  "version": "1.0.0",
+  "description": "Ring your own shop. It tells you how it is doing and runs itself on your word. A voice agent on Twilio Conversation Relay.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
+    "types": "wrangler types && tsc --noEmit && tsc --noEmit -p evals",
+    "evals": "tsx evals/run.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.0.0",
+    "wrangler": "^4.177.0",
+    "ws": "^8.18.0"
+  }
+}

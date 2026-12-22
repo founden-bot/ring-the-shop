@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ring the Shop: run a shop by phone</title>
+<meta name="description" content="Ring your own shop. It tells you how it is doing and runs itself on your word, while you watch its page change.">
+<meta property="og:title" content="Ring the Shop">
+<meta property="og:description" content="Ring your own shop. It tells you how it is doing and runs itself on your word.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23001052'/%3E%3Cpath d='M9 13h11v7a4 4 0 0 1-4 4h-3a4 4 0 0 1-4-4zM20 15h1.5a2.5 2.5 0 0 1 0 5H20' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <p class="name">Ring the Shop</p>
+  <p class="line" id="line" hidden><span class="dot"></span><span id="line-text"></span></p>
+</header>
+
+<main id="start" class="start">
+  <h1>Ring your own shop. It picks up.</h1>
+  <p class="lead">You own a small pottery shop. Ring it, hear how the day is going, and run it by talking: prices, stock, refunds, customers. Nothing that costs money happens before you have heard it back and said yes.</p>
+  <ol class="steps">
+    <li><span>Ring the shop</span><a class="phone" id="phone" href="#">&nbsp;</a></li>
+    <li><span>Type the number it tells you, and watch it change while you talk</span>
+      <form id="open"><label class="sr" for="code">Your shop's number</label><input id="code" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]{4}" placeholder="0000"><button type="submit">Watch</button></form>
+      <p class="problem" id="problem" role="alert"></p></li>
+  </ol>
+  <p class="small">The shop and its customers are made up. Your number is kept only in scrambled form, so the same phone finds its shop again. What is said is deleted after a day.</p>
+  <p class="small">Made by <a href="https://founden.ai/?utm_source=ring-the-shop&utm_medium=demo">Founden</a>, the AI that builds and runs online companies.</p>
+</main>
+
+<main id="shop" class="shop" hidden>
+  <section class="front" aria-label="The shop as customers see it">
+    <div class="front-top"><h2 id="shop-name"></h2><p id="shop-open"></p></div>
+    <p class="banner" id="banner"></p>
+    <ul class="pieces" id="pieces"></ul>
+  </section>
+  <aside class="side">
+    <section class="card waiting" id="waiting" hidden><h3>Waiting for your yes</h3><p id="waiting-text"></p></section>
+    <section class="card"><h3>What you decided</h3><ul class="log" id="log"></ul></section>
+    <section class="card"><h3>The call</h3><ul class="talk" id="talk"></ul></section>
+    <section class="card"><h3>Your rules</h3><ul class="rules" id="rules"></ul></section>
+  </aside>
+</main>
+<script type="module" src="/page.js"></script>
+</body>
+</html>
