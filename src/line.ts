@@ -6,7 +6,7 @@
  * owner asked for it, the shop rings them back.
  */
 import { DurableObject } from "cloudflare:workers";
-import { type Shop, dayIsDone, message, newDay, newShop, offerTo, product, spoken } from "./books.ts";
+import { type Shop, dayIsDone, message, newDay, newShop, offerTo, product, spoken, waitingFor } from "./books.ts";
 import { type Thought, think } from "./brain.ts";
 import { type CallState, hear, interrupted, newCall } from "./call.ts";
 import type { Env } from "./index.ts";
@@ -134,7 +134,7 @@ export class ShopLine extends DurableObject<Env> {
     }
     const newDayToday = calls > 0 && !news.length && dayIsDone(shop);
     if (newDayToday) newDay(shop, (this.kept.day += 1));
-    const people = shop.messages.filter((m) => !m.answered).map((m) => m.short);
+    const people = waitingFor(shop).map((m) => m.short);
     const last = people.pop();
     const waiting = !last ? "" : people.length ? `${people.join(", ")}, and ${last}` : last;
     if (calls === 0 || newDayToday) {

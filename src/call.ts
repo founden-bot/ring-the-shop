@@ -6,7 +6,7 @@
  *   - a yes counts only when the owner heard the whole read-back (talking over it means it is read again),
  *   - when anything is refused, only the refusal is spoken, so the shop never claims something it did not do.
  */
-import { type Action, type Shop, carryOut } from "./books.ts";
+import { type Action, type Shop, carryOut, waitingFor } from "./books.ts";
 import { type Ask, type Thought, type Turn } from "./brain.ts";
 import { canUndo, decide } from "./policy.ts";
 
@@ -40,7 +40,9 @@ const TURNS_KEPT = 24;
 export async function hear(think: Think, shop: Shop, call: CallState, said: string, news: string[], canCallBack: boolean, at: number): Promise<Outcome> {
   call.turns.push({ who: "owner", text: said });
   const first = call.waiting[0] ?? null;
-  const thought = await think({ shop, news, turns: call.turns.slice(-TURNS_KEPT), waiting: first?.readback ?? null, undoable: call.before?.what ?? null, canCallBack });
+  const told = call.turns.filter((t) => t.who === "shop").map((t) => t.text).join(" ");
+  const raised = waitingFor(shop).map((m) => m.from).filter((name) => told.includes(name));
+  const thought = await think({ shop, news, raised, turns: call.turns.slice(-TURNS_KEPT), waiting: first?.readback ?? null, undoable: call.before?.what ?? null, canCallBack });
   return settle(shop, call, thought, at);
 }
 

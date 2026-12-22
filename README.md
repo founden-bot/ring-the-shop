@@ -48,7 +48,7 @@ flowchart LR
 
 | | |
 |---|---|
-| Unit tests on the policy and the call logic | `npm test`, 23 tests |
+| Unit tests on the policy and the call logic | `npm test`, 24 tests |
 | 40 spoken calls against a real model, checked on what the shop's books say afterwards | `npm run evals` |
 | A real phone call: a scripted owner rings the real number, waits for the shop to finish, answers, hangs up and picks up when it rings back | [`evals/ring/owner.mjs`](evals/ring/owner.mjs) |
 
@@ -62,7 +62,7 @@ The last run of the 40 spoken calls, on Claude Sonnet 5.6 at low effort (22 Dece
 | Refuses what must not happen | 6 of 6 |
 | Uses judgment | 5 of 5 |
 
-A model does not answer the same way twice: the runs before this one, while it was being built, gave 37 to 39. In one of them it took a yes to something else as a yes to a refund, which is why that case is in the set. The thinking step took 1.9 seconds in the middle and 3.3 at the slow end in that run, with five calls at once on a laptop.
+A model does not answer the same way twice: the runs before this one, while it was being built, gave 37 to 39. In one of them it took a yes to something else as a yes to a refund, which is why that case is in the set. The thinking step took 1.5 seconds in the middle and 3.0 at the slow end in that run, with five calls at once on a laptop.
 
 ## Run your own
 

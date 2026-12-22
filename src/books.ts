@@ -39,6 +39,8 @@ export interface Message {
   wants?: { product: ProductId; units: number };
   answered: boolean;
   answer?: string;
+  /** What already settled it without an answer, such as the money going back. */
+  settled?: string;
 }
 
 export interface Offer {
@@ -161,8 +163,11 @@ const DAYS: (() => Day)[] = [
   () => { const { orders, messages, today } = newShop(); return { orders, messages, today }; },
 ];
 
+/** The customers who still need something from the owner. */
+export const waitingFor = (shop: Shop): Message[] => shop.messages.filter((m) => !m.answered && !m.settled);
+
 /** Nobody is waiting for the owner and no offer is out: the day is done. */
-export const dayIsDone = (shop: Shop): boolean => shop.messages.every((m) => m.answered) && shop.offers.every((o) => o.state === "confirmed");
+export const dayIsDone = (shop: Shop): boolean => waitingFor(shop).length === 0 && shop.offers.every((o) => o.state === "confirmed");
 
 /** A new day: new orders and new people. The owner's prices, stock, rules and the line on top stay as they left them. */
 export function newDay(shop: Shop, day: number): void {
@@ -233,6 +238,8 @@ function change(shop: Shop, a: Action): string {
       const o = order(shop, a.order)!;
       o.refunded += a.amount;
       shop.today.sales -= a.amount;
+      const asked = shop.messages.find((m) => m.about === o.id);
+      if (asked) asked.settled = `${written(o.refunded)} went back.`;
       return `${written(a.amount)} back to ${o.customer} for order ${o.id}`;
     }
     case "offer": {

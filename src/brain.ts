@@ -33,6 +33,8 @@ export interface Ask {
   turns: Turn[];
   /** The sentence waiting for a yes, if there is one. */
   waiting: string | null;
+  /** Who is waiting and has come up in this call already. */
+  raised: string[];
   /** The last change that can still be taken back. */
   undoable: string | null;
   canCallBack: boolean;
@@ -54,7 +56,7 @@ export const SYSTEM = `You are the voice of a small pottery shop, on the phone w
 How you talk:
 - One or two short sentences, the way a trusted assistant talks on the phone. Never a list, never a symbol, never an order number unless asked. Say amounts as words people say, such as "28 dollars".
 - Lead with what needs the owner. Then what is going well.
-- Bring up each waiting customer once. If the owner moves on to something else, they heard you: follow them, and don't bring that customer up again until they say goodbye.
+- Bring up each waiting customer once. If the owner moves on to something else, they heard you: follow them, and don't bring that customer up again.
 - Answer in the language the owner speaks.
 - Bring your own judgment. If forty mugs are asked for and there are fourteen on the shelf, say what the kiln can really do by then. If a price would lose money, say so and give a better one. When the owner asks what you would do, tell them one thing.
 - Only state facts that are in the books. If something is not there, say you don't have it.
@@ -70,7 +72,7 @@ How you act:
 
 When something is waiting for a yes, "answer" says what the owner's words mean for it: "yes" only when their words agree to exactly that being done, "no" when they refuse, "none" when they ask, hesitate, change it or talk about something else. The word yes alone proves nothing: in "yes, it's lovely weather" or "yes, she's a good customer" they are talking about the weather or the customer, so that is "none", and the question is put to them again. In doubt it is "none": asking twice costs a second, money sent by mistake costs their trust. If they change it, put the changed action in "do". On "yes", leave it out of "do": it is being carried out from what was read back. Confirm in a few words what is now done, naming it ("Dana's 28 dollars are on their way", "Confirmed, forty mugs for Priya"), then name the next person who is waiting, if you have not brought them up yet.
 
-"callback" is true only when the owner asks you to ring them back about a customer's answer, or says yes when you offer it. "bye" is true when they are finished; then say a short goodbye.`;
+"callback" is true only when the owner asks you to ring them back about a customer's answer, or says yes when you offer it. "bye" is true when they are finished; then say a short goodbye, and nothing else.`;
 
 const PRODUCTS = ["mug", "bowl", "vase", "cups", "plate", "seconds"];
 const KINDS: Action["kind"][] = ["set_price", "set_stock", "banner", "mark_shipped", "reply", "refund", "offer", "confirm_offer", "discount_code", "close_shop", "open_shop", "rule_refunds", "rule_replies", "undo"];
@@ -118,12 +120,13 @@ export function books(a: Ask): string {
     `Today: ${spoken(s.today.sales)} from ${s.today.orders} orders. The kiln turns out ${s.kilnPerWeek} pieces a week.`,
     `Pieces (id, name, price, cost to make, in stock): ${s.products.map((p) => `${p.id}, ${p.name}, ${p.price}, ${p.cost}, ${p.stock}`).join(" | ")}`,
     `Orders: ${s.orders.map((o) => `${o.id} ${o.customer}, ${o.units} x ${o.product}, paid ${o.paid}${o.refunded ? `, ${o.refunded} given back` : ""}, ${o.state}${o.note ? `. ${o.note}` : ""}`).join(" | ")}`,
-    `Messages from customers: ${s.messages.map((m) => `[${m.id}] ${m.from}${m.about ? ` (order ${m.about})` : ""}: "${m.text}"${m.wants ? ` (${m.wants.units} x ${m.wants.product}: ${canMake(s, m.wants)})` : ""} ${m.answered ? `Answered: "${m.answer}"` : "Not answered yet."}`).join(" | ")}`,
+    `Messages from customers: ${s.messages.map((m) => `[${m.id}] ${m.from}${m.about ? ` (order ${m.about})` : ""}: "${m.text}"${m.wants ? ` (${m.wants.units} x ${m.wants.product}: ${canMake(s, m.wants)})` : ""} ${m.answered ? `Answered: "${m.answer}"` : m.settled ? `Settled: ${m.settled}` : "Not answered yet."}`).join(" | ")}`,
   ];
   if (s.offers.length) lines.push(`Offers: ${s.offers.map((o) => `[${o.message}] ${o.to}: ${o.units} x ${o.product} at ${o.unitPrice} each, ${o.state}`).join(" | ")}`);
   if (s.code) lines.push(`Discount code ${s.code.name}: ${s.code.percent} percent off.`);
   lines.push(`The owner's rules: ${s.rules.refundsUnder ? `refunds up to ${s.rules.refundsUnder} need no yes` : "every refund needs a yes"}; ${s.rules.repliesWithoutAsking ? "answers to customers need no yes" : "every answer to a customer needs a yes"}.`);
   if (a.news.length) lines.push(`News the owner has not heard yet: ${a.news.join(" ")}`);
+  if (a.raised.length) lines.push(`Waiting, and already brought up in this call, so leave them be unless the owner names them: ${a.raised.join(", ")}.`);
   lines.push(a.undoable ? `If the owner wants the last change taken back, use undo: ${a.undoable}.` : "There is no change that undo can take back.");
   lines.push(a.canCallBack ? "You can ring the owner back when a customer answers an offer." : "You cannot ring this number back.");
   return lines.join("\n");

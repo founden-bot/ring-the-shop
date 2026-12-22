@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Action, carryOut, dayIsDone, newDay, newShop, spoken } from "../src/books.ts";
+import { type Action, carryOut, dayIsDone, newDay, newShop, spoken, waitingFor } from "../src/books.ts";
 import { RULE_CEILING, decide } from "../src/policy.ts";
 import { type Thought } from "../src/brain.ts";
 import { interrupted, newCall, settle } from "../src/call.ts";
@@ -130,6 +130,15 @@ describe("a no, a change and an undo", () => {
     const out = settle(shop, call, thought({ do: [{ kind: "undo" }] }), 5);
     expect(shop.orders[0]!.refunded).toBe(28);
     expect(out.say).toContain("nothing left that I can take back");
+  });
+});
+
+describe("who is waiting", () => {
+  it("is nobody whose money already went back", () => {
+    const shop = newShop();
+    expect(waitingFor(shop).map((m) => m.id)).toEqual(["dana", "priya", "luis"]);
+    carryOut(shop, refund, "yes", 0);
+    expect(waitingFor(shop).map((m) => m.id)).toEqual(["priya", "luis"]);
   });
 });
 
