@@ -32,7 +32,7 @@ export function relay(socket: string, params: Record<string, string>): string {
   const fields = Object.entries(params).map(([k, v]) => `<Parameter name="${xml(k)}" value="${xml(v)}"/>`).join("");
   return (
     `<Connect><ConversationRelay url="${xml(socket)}" language="en-US" ${VOICE} transcriptionProvider="Deepgram" ` +
-    `interruptible="speech" interruptSensitivity="medium" ignoreBackchannel="true" dtmfDetection="true" hints="${xml(HINTS)}">` +
+    `interruptible="speech" interruptSensitivity="medium" ignoreBackchannel="true" dtmfDetection="true" events="speaker-events" hints="${xml(HINTS)}">` +
     `${fields}</ConversationRelay></Connect>`
   );
 }

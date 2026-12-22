@@ -42,6 +42,7 @@ flowchart LR
 - **One Durable Object per shop** on Cloudflare holds the books, the call and everyone watching the page, so what is said on the phone shows on the page in the same moment.
 - **It rings you back.** Hang up with an offer out and the shop sleeps; an alarm wakes it when the customer answers. If you asked for it, it places an outbound call: "the cafe took your offer. Shall I confirm 40 for 880 dollars?"
 - **Silence is never dead air.** When an answer takes longer than 1.6 seconds you hear two pieces of pottery touch.
+- **It asks again.** A yes can get lost on a bad line. After seven seconds of silence the question is read once more.
 - **You can keep talking.** Words that arrive while it is thinking are taken into the same turn, and the answer to half a sentence is dropped.
 
 ## What was tested

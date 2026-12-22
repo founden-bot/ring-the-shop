@@ -14,6 +14,7 @@ import { placeCall } from "./twilio.ts";
 
 const ANSWER_AFTER_MS = 35_000;
 const CUE_AFTER_MS = 1_600;
+const ASK_AGAIN_AFTER_MS = 7_000;
 const FORGET_AFTER_MS = 14 * 86_400_000;
 const WORDS_FORGOTTEN_AFTER_MS = 24 * 3_600_000;
 
@@ -42,6 +43,9 @@ interface OnThePhone {
   /** Words that came in and are not answered yet. */
   heard: string[];
   thinking: boolean;
+  /** Runs while nobody speaks and the shop waits for the owner. */
+  silence: ReturnType<typeof setTimeout> | null;
+  askedAgain: boolean;
   limit: ReturnType<typeof setTimeout> | null;
 }
 
@@ -103,6 +107,9 @@ export class ShopLine extends DurableObject<Env> {
       case "prompt": if (m["last"] !== false) return this.said(String(m["voicePrompt"] ?? "")); return;
       case "interrupt": if (this.phone) interrupted(this.phone.state, String(m["utteranceUntilInterrupt"] ?? "")); return;
       case "dtmf": return this.said(m["digit"] === "1" ? "Yes." : m["digit"] === "2" ? "No." : "");
+      case "info":
+        if (m["name"] === "agentSpeaking" || m["name"] === "clientSpeaking") this.speaking(m["value"] === "on");
+        return;
       case "error": console.error("Twilio reports", m["description"]);
     }
   }
@@ -113,7 +120,7 @@ export class ShopLine extends DurableObject<Env> {
     const number = String((outbound ? m["to"] : m["from"]) ?? "");
     this.phone = {
       socket, number, caller: p["caller"] ?? "", canCallBack: p["canCallBack"] === "yes", testing: p["testing"] === "yes",
-      startedAt: Date.now(), state: newCall(), heard: [], thinking: false,
+      startedAt: Date.now(), state: newCall(), heard: [], thinking: false, silence: null, askedAgain: false,
       limit: setTimeout(() => void this.timeIsUp(), Number(this.env.MINUTES_A_CALL) * 60_000),
     };
     const hello = this.greeting(p["code"] ?? "", outbound);
@@ -155,9 +162,29 @@ export class ShopLine extends DurableObject<Env> {
     phone.socket.send(JSON.stringify({ type: "text", token: text, last: true }));
   }
 
+  /** The line tells who is speaking. Only when both have stopped does the owner's silence count. */
+  private speaking(on: boolean): void {
+    const phone = this.phone;
+    if (!phone) return;
+    if (phone.silence) clearTimeout(phone.silence);
+    phone.silence = on || phone.askedAgain ? null : setTimeout(() => this.askAgain(phone), ASK_AGAIN_AFTER_MS);
+  }
+
+  /** A yes can get lost in the last words of the question, or on a bad line. Once, the shop asks again. */
+  private askAgain(phone: OnThePhone): void {
+    if (this.phone !== phone || phone.thinking) return;
+    phone.askedAgain = true;
+    const waiting = phone.state.waiting[0];
+    this.say(waiting ? `Sorry, I didn't hear an answer. ${waiting.readback}` : "I'm still here. What can I do for you?");
+    if (waiting) waiting.heard = true;
+    void this.save();
+  }
+
   private async said(text: string): Promise<void> {
     const phone = this.phone;
     if (!phone || !text.trim()) return;
+    if (phone.silence) clearTimeout(phone.silence);
+    phone.askedAgain = false;
     phone.heard.push(text.trim());
     this.kept.talk.push({ who: "owner", text: text.trim(), at: Date.now() });
     await this.save();
@@ -190,6 +217,7 @@ export class ShopLine extends DurableObject<Env> {
       if (phone.state.callback && phone.canCallBack) this.kept.ringBack = phone.number;
       this.say(out.say);
       await this.save();
+      if (out.bye) phone.askedAgain = true; // nothing more is asked of them
       if (out.bye) setTimeout(() => this.hangUp(phone), speakingTime(out.say));
     } catch (e) {
       if (e instanceof Superseded) {
@@ -223,6 +251,7 @@ export class ShopLine extends DurableObject<Env> {
     if (!phone || phone.socket !== socket) return;
     this.phone = null;
     if (phone.limit) clearTimeout(phone.limit);
+    if (phone.silence) clearTimeout(phone.silence);
     this.kept.lastCallAt = Date.now();
     if (this.kept.shop.offers.some((o) => o.state === "sent")) this.kept.customerAnswersAt = Date.now() + ANSWER_AFTER_MS;
     await this.save();

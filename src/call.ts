@@ -100,7 +100,7 @@ export function settle(shop: Shop, call: CallState, thought: Thought, at: number
     next.heard = true;
     say = `${say} ${next.readback}`.trim();
   }
-  if (!say) say = done.length ? "Done." : "Sorry, say that once more?";
+  if (!say) say = done.length ? `${done.join(". ")}.` : "Sorry, say that once more?";
   return speak(call, say, done, thought.bye && !next);
 }
 

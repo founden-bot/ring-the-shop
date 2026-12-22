@@ -14,11 +14,11 @@ import { WebSocketServer } from "ws";
 
 const [dir, here] = process.argv.slice(2);
 const { TWILIO_ACCOUNT_SID: sid, TWILIO_AUTH_TOKEN: token, SHOP_NUMBER, OWNER_NUMBER, SHOP_URL, BRAIN = "http://127.0.0.1:8787" } = process.env;
-const lines = JSON.parse(readFileSync(`${dir}/lines.json`, "utf8")); // { call: [{ text, file }], callback: [...] }
+const lines = JSON.parse(readFileSync(`${dir}/lines.json`, "utf8")); // { call: [{ text, file, quiet? }], callback: [...] }
 const note = (what, more = {}) => { const e = { at: Date.now(), what, ...more }; appendFileSync(`${dir}/events.jsonl`, `${JSON.stringify(e)}\n`); console.log(new Date(e.at).toISOString().slice(14, 23), what, JSON.stringify(more)); };
 
 const loud = (ulaw) => { let sum = 0; for (const b of ulaw) { const u = ~b & 0xff, m = (((u & 15) << 3) + 132 << ((u >> 4) & 7)) - 132; sum += m * m; } return Math.sqrt(sum / ulaw.length); };
-const QUIET_MS = 950, SPOKE_MS = 700, LOUD = 260;
+const QUIET_MS = 950, SPOKE_MS = 450, LOUD = 260;
 
 const server = createServer(async (req, res) => {
   if (req.url === "/twiml") {
@@ -65,7 +65,7 @@ new WebSocketServer({ server, path: "/media" }).on("connection", (ws) => {
       if (talking) return;
       const ms = audio.length / 8;
       if (loud(audio) > LOUD) { if (!spokeMs) note("shop starts", { call: name }); spokeMs += ms; quietMs = 0; } else quietMs += ms;
-      if (spokeMs > SPOKE_MS && quietMs > QUIET_MS) { note("shop done", { call: name }); spokeMs = quietMs = 0; next(); }
+      if (spokeMs > SPOKE_MS && quietMs > (script[0]?.quiet ?? QUIET_MS)) { note("shop done", { call: name }); spokeMs = quietMs = 0; next(); }
     }
     if (m.event === "stop") ws.close();
   });
