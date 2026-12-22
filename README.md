@@ -4,6 +4,8 @@
 
 Ring **+1 260 300 7467** (260 300 SHOP), then open **https://ring-the-shop.founden-sites.workers.dev** and type the four digits it tells you. The shop's page changes while you talk.
 
+Or watch it first: **[a real call, in three minutes](https://www.youtube.com/watch?v=xEFepfwFLa8)**.
+
 An owner of a small shop is rarely at a desk. They are at a market, in a van, or with their hands in clay. Shop software asks them to come back to a screen; this one has a phone number. You say "give Dana her money back for the broken one", it says "28 dollars goes back to Dana. Yes or no?", and the refund happens when you say yes.
 
 The shop on the line is a practice one: a pottery called The Little Kiln, with made-up customers. Try:
