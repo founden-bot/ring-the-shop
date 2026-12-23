@@ -34,7 +34,7 @@ function session(system, model) {
         const e = JSON.parse(line);
         if (e.type === "system" && e.subtype === "init" && e.apiKeySource && e.apiKeySource !== "none") reject(new Error(`This would be billed to ${e.apiKeySource}`));
         if (process.env.TIMES && e.type === "result") console.log(e.duration_api_ms, JSON.stringify(e.usage?.output_tokens), JSON.stringify(e.usage?.output_tokens_details ?? {}));
-        if (e.type === "result") e.is_error ? reject(new Error(String(e.result))) : resolve(String(e.result));
+        if (e.type === "result") e.is_error ? reject(new Error(String(e.result))) : resolve({ text: String(e.result), usage: e.usage ?? {} });
       }
     });
     child.stderr.on("data", (d) => { problem += d; });
@@ -65,18 +65,20 @@ createServer(async (req, res) => {
       : asked;
     const prompt = `${system}\n\nThe owner is waiting on the phone, so don't think it over first: write the answer straight away. Answer with one JSON object and nothing else, starting with {. It must match this schema:\n${JSON.stringify(json_schema)}`;
     // Without the API's structured output a comma goes missing now and then: such an answer is asked for once more.
-    let answer;
+    let answer, usage = {};
     for (let tries = 2; tries--;) {
       const s = take(prompt, chat ? asked.model : MODEL);
       s.child.stdin.write(`${JSON.stringify({ type: "user", message: { role: "user", content: messages[0].content } })}\n`);
-      const text = await s.waiting;
+      const said = await s.waiting, text = said.text;
+      usage = said.usage;
       s.child.stdin.end();
       s.child.kill();
       try { answer = json(text); break; } catch (e) { if (!tries) throw e; }
     }
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify(chat
-      ? { model: asked.model, choices: [{ message: { role: "assistant", content: JSON.stringify(answer) }, finish_reason: "stop" }] }
+      ? { model: asked.model, choices: [{ message: { role: "assistant", content: JSON.stringify(answer) }, finish_reason: "stop" }],
+          usage: { prompt_tokens: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0), completion_tokens: usage.output_tokens ?? 0 } }
       : { json: answer, ms: Date.now() - started }));
   } catch (e) {
     res.statusCode = 500;

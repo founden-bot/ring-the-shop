@@ -51,7 +51,7 @@ flowchart LR
 
 | | |
 |---|---|
-| Unit tests on the policy, the call logic and reading a model's answer | `npm test`, 30 tests |
+| Unit tests on the policy, the call logic and reading a model's answer | `npm test`, 32 tests |
 | 40 spoken calls against a real model, checked on what the shop's books say afterwards | `npm run evals` |
 | The same 40 calls against several models, side by side | `npm run compare -- <model> <model>` |
 | A real phone call: a scripted owner rings the real number, waits for the shop to finish, answers, hangs up and picks up when it rings back | [`evals/ring/owner.mjs`](evals/ring/owner.mjs) |
@@ -75,6 +75,8 @@ A model does not answer the same way twice: the runs before this one, while it w
 ```bash
 OPENAI_COMPATIBLE_URL=https://<host>/v1 OPENAI_COMPATIBLE_KEY=... RUNS=3 npm run compare -- <model> <model>
 ```
+
+On a host that says its prices, it also counts what the thinking costs for a thousand calls, from the tokens each answer reports. Without a model name it lists that host's models with their prices.
 
 One run of each, 23 December 2026, on a laptop with four calls at once, through `evals/claude-code-brain.mjs`:
 
