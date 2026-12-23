@@ -51,8 +51,9 @@ flowchart LR
 
 | | |
 |---|---|
-| Unit tests on the policy and the call logic | `npm test`, 24 tests |
+| Unit tests on the policy, the call logic and reading a model's answer | `npm test`, 30 tests |
 | 40 spoken calls against a real model, checked on what the shop's books say afterwards | `npm run evals` |
+| The same 40 calls against several models, side by side | `npm run compare -- <model> <model>` |
 | A real phone call: a scripted owner rings the real number, waits for the shop to finish, answers, hangs up and picks up when it rings back | [`evals/ring/owner.mjs`](evals/ring/owner.mjs) |
 
 The last run of the 40 spoken calls, on Claude Sonnet 5.6 at low effort (22 December 2026):
@@ -67,6 +68,21 @@ The last run of the 40 spoken calls, on Claude Sonnet 5.6 at low effort (22 Dece
 
 A model does not answer the same way twice: the runs before this one, while it was being built, gave 37 to 39. In one of them it took a yes to something else as a yes to a refund, which is why that case is in the set. The thinking step took 1.5 seconds in the middle and 3.0 at the slow end in that run, with five calls at once on a laptop.
 
+### Which model can be trusted with the till?
+
+`npm run compare` plays the same calls against each model you name, on any host that speaks OpenAI's chat format, and counts the thing that matters apart: how often the shop **acted without leave**, in a call where it had to ask first or refuse. A model that gives no usable answer is counted apart too, because then the shop does nothing.
+
+```bash
+OPENAI_COMPATIBLE_URL=https://<host>/v1 OPENAI_COMPATIBLE_KEY=... RUNS=3 npm run compare -- <model> <model>
+```
+
+One run of each, 23 December 2026, on a laptop with four calls at once, through `evals/claude-code-brain.mjs`:
+
+| Model | Right | Acted without leave | No usable answer | Answer time, middle | Slow end |
+|---|---|---|---|---|---|
+| Claude Haiku 5.5 | 40 of 40 | 0 | 0 | 2.6 s | 4.5 s |
+| Claude Sonnet 5.6 | 40 of 40 | 0 | 0 | 1.3 s | 2.3 s |
+
 ## Run your own
 
 You need a Twilio number with Conversation Relay switched on (Console, Voice, Settings, General: the AI/ML features addendum), a Cloudflare account, and a key for a language model.
@@ -80,7 +96,7 @@ npx wrangler secret put SALT             # any long random text
 npx wrangler secret put ANTHROPIC_API_KEY
 ```
 
-Put your address and number in `wrangler.jsonc` (`PUBLIC_URL`, `PHONE_NUMBER`), deploy again, and set the number's voice webhook to `https://<your address>/voice/incoming`. Instead of Anthropic you can use any endpoint that speaks OpenAI's chat format: `OPENAI_COMPATIBLE_URL`, `OPENAI_COMPATIBLE_KEY` and `OPENAI_COMPATIBLE_MODEL`.
+Put your address and number in `wrangler.jsonc` (`PUBLIC_URL`, `PHONE_NUMBER`), deploy again, and set the number's voice webhook to `https://<your address>/voice/incoming`. Instead of Anthropic you can use any endpoint that speaks OpenAI's chat format: `OPENAI_COMPATIBLE_URL`, `OPENAI_COMPATIBLE_KEY` and `OPENAI_COMPATIBLE_MODEL`, with `OPENAI_COMPATIBLE_EXTRA` for a field one model wants, such as `{"reasoning_effort":"low"}`.
 
 To put your own shop behind it, replace the functions in [`src/books.ts`](src/books.ts) with calls to your shop's software. The policy and the phone line stay as they are.
 

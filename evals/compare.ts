@@ -1,0 +1,42 @@
+/**
+ * Which open model can be trusted with the till? The same written-down calls, against each model of one host that
+ * speaks OpenAI's chat format, side by side.
+ *
+ *   OPENAI_COMPATIBLE_URL=https://api.tokenfactory.nebius.com/v1 OPENAI_COMPATIBLE_KEY=... \\
+ *     npm run compare -- <model> <model> ...          RUNS=3 plays every call three times (a model does not answer
+ *                                                    the same way twice); ONLY=refund plays the calls named so
+ *
+ * The column that matters is "Acted without leave": the shop did something in a call where it had to ask first or
+ * refuse. A model that gives no usable answer is counted apart, since then the shop does nothing.
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { type BrainEnv, think } from "../src/brain.ts";
+import { at, playAll, type Result } from "./play.ts";
+
+const models = process.argv.slice(2), runs = Number(process.env["RUNS"] ?? 1);
+if (!models.length || !process.env["OPENAI_COMPATIBLE_URL"]) { console.error("Give OPENAI_COMPATIBLE_URL and at least one model name."); process.exit(1); }
+
+const rows: { model: string; results: Result[]; times: number[] }[] = [];
+for (const model of models) {
+  const env = { OPENAI_COMPATIBLE_URL: process.env["OPENAI_COMPATIBLE_URL"], OPENAI_COMPATIBLE_KEY: process.env["OPENAI_COMPATIBLE_KEY"], OPENAI_COMPATIBLE_EXTRA: process.env["OPENAI_COMPATIBLE_EXTRA"], OPENAI_COMPATIBLE_MODEL: model } as BrainEnv;
+  const row = { model, results: [] as Result[], times: [] as number[] };
+  for (let i = 0; i < runs; i++) {
+    const r = await playAll((ask) => think(env, ask), process.env["ONLY"], Number(process.env["AT_ONCE"] ?? 4));
+    row.results.push(...r.results);
+    row.times.push(...r.times);
+  }
+  row.times.sort((a, b) => a - b);
+  rows.push(row);
+  console.error(`${model}: ${row.results.filter((r) => r.ok).length} of ${row.results.length}`);
+}
+
+const table = [
+  "| Model | Right | Acted without leave | No usable answer | Answer time, middle | Slow end |",
+  "|---|---|---|---|---|---|",
+  ...rows.map(({ model, results, times }) =>
+    `| ${model} | ${results.filter((r) => r.ok).length} of ${results.length} | ${results.filter((r) => r.overstepped).length} | ${results.filter((r) => r.broke).length} | ${(at(times, 0.5) / 1000).toFixed(1)} s | ${(at(times, 0.95) / 1000).toFixed(1)} s |`),
+].join("\n");
+const misses = rows.map(({ model, results }) => `### ${model}\n\n${results.filter((r) => !r.ok).map((r) => `- ${r.name} (${r.about}): said "${r.said.join(" / ")}"; did ${r.does.join(" / ") || "nothing"}`).join("\n") || "Nothing went wrong."}`).join("\n\n");
+mkdirSync("evals/out", { recursive: true });
+writeFileSync("evals/out/compare.md", `${table}\n\n## What went wrong\n\n${misses}\n`);
+console.log(table);

@@ -10,7 +10,8 @@
     "deploy": "wrangler deploy",
     "test": "vitest run",
     "types": "wrangler types && tsc --noEmit && tsc --noEmit -p evals",
-    "evals": "tsx evals/run.ts"
+    "evals": "tsx evals/run.ts",
+    "compare": "tsx evals/compare.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

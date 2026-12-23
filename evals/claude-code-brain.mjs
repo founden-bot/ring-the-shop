@@ -4,6 +4,9 @@
  *
  *   node evals/claude-code-brain.mjs            listens on http://127.0.0.1:8787
  *
+ * It also answers POST /v1/chat/completions in OpenAI's chat format, with the model named in the request, so the way
+ * to an open model's host can be tried without an account there (npm run compare -- haiku sonnet).
+ *
  * A few sessions wait with the system prompt already loaded, so an answer takes as long as the model takes.
  */
 import { spawn } from "node:child_process";
@@ -15,10 +18,10 @@ const MODEL = process.env.CLAUDE_MODEL ?? "sonnet";
 const READY = Number(process.env.READY ?? 3);
 const pools = new Map();
 
-function session(system) {
+function session(system, model) {
   const child = spawn("claude", [
     "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-    "--model", MODEL, "--effort", "low", "--safe-mode", "--tools", "", "--no-session-persistence", "--system-prompt", system,
+    "--model", model, "--effort", "low", "--safe-mode", "--tools", "", "--no-session-persistence", "--system-prompt", system,
   ], { cwd: tmpdir(), env: { ...process.env, ANTHROPIC_API_KEY: "", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" }, stdio: ["pipe", "pipe", "pipe"] });
   let buffer = "", problem = "";
   const waiting = new Promise((resolve, reject) => {
@@ -41,11 +44,11 @@ function session(system) {
   return { child, waiting };
 }
 
-function take(system) {
-  const pool = pools.get(system) ?? [];
-  pools.set(system, pool);
-  const s = pool.shift() ?? session(system);
-  while (pool.length < READY) pool.push(session(system));
+function take(system, model) {
+  const key = `${model}\n${system}`, pool = pools.get(key) ?? [];
+  pools.set(key, pool);
+  const s = pool.shift() ?? session(system, model);
+  while (pool.length < READY) pool.push(session(system, model));
   return s;
 }
 
@@ -56,12 +59,15 @@ createServer(async (req, res) => {
   for await (const d of req) body += d;
   const started = Date.now();
   try {
-    const { system, messages, json_schema } = JSON.parse(body);
+    const asked = JSON.parse(body), chat = req.url === "/v1/chat/completions";
+    const { system, messages, json_schema } = chat
+      ? { system: asked.messages[0].content, messages: asked.messages.slice(1), json_schema: asked.response_format.json_schema.schema }
+      : asked;
     const prompt = `${system}\n\nThe owner is waiting on the phone, so don't think it over first: write the answer straight away. Answer with one JSON object and nothing else, starting with {. It must match this schema:\n${JSON.stringify(json_schema)}`;
     // Without the API's structured output a comma goes missing now and then: such an answer is asked for once more.
     let answer;
     for (let tries = 2; tries--;) {
-      const s = take(prompt);
+      const s = take(prompt, chat ? asked.model : MODEL);
       s.child.stdin.write(`${JSON.stringify({ type: "user", message: { role: "user", content: messages[0].content } })}\n`);
       const text = await s.waiting;
       s.child.stdin.end();
@@ -69,7 +75,9 @@ createServer(async (req, res) => {
       try { answer = json(text); break; } catch (e) { if (!tries) throw e; }
     }
     res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify({ json: answer, ms: Date.now() - started }));
+    res.end(JSON.stringify(chat
+      ? { model: asked.model, choices: [{ message: { role: "assistant", content: JSON.stringify(answer) }, finish_reason: "stop" }] }
+      : { json: answer, ms: Date.now() - started }));
   } catch (e) {
     res.statusCode = 500;
     res.end(JSON.stringify({ error: String(e?.message ?? e) }));
